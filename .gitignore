@@ -1,0 +1,12 @@
+# данные пользователя — в репозиторий не кладём
+finance_system_data.json
+finance_system_data.json.tmp
+finance_system_data.json.corrupt-*
+
+# окружение и кэши
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.pyc
+.venv/
