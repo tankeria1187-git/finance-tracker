@@ -2,6 +2,8 @@ import json
 import os
 import sys
 
+import pytest
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import finance_tracker as ft
@@ -9,18 +11,26 @@ import finance_tracker as ft
 DATA = "finance_system_data.json"
 
 
-def setup_module(module):
+# --- Фикстура для очистки файла до и после каждого теста ---
+@pytest.fixture(autouse=True)
+def clean_data_file():
+    # Удаляем до теста
     if os.path.exists(DATA):
         os.remove(DATA)
+    
+    # Удаляем старые бэкапы, если есть
     for name in os.listdir(os.path.dirname(os.path.abspath(__file__)) + "/.."):
         if name.startswith(DATA + ".corrupt-") or name == DATA + ".tmp":
             os.remove(os.path.join(os.path.dirname(os.path.abspath(__file__)) + "/..", name))
-
-
-def teardown_module(module):
+    
+    yield  # Здесь выполняется сам тест
+    
+    # Удаляем после теста
     if os.path.exists(DATA):
         os.remove(DATA)
 
+
+# --- Тесты ---
 
 def test_parse_amount_kopecks():
     assert ft.parse_amount_kopecks("150,50") == 15050
@@ -69,9 +79,19 @@ def test_corrupt_file_backed_up_and_empty_returned():
 
 
 def test_atomic_save_leaves_no_tmp(tmp_path):
-    ft.DATA_FILE = str(tmp_path / "data.json")
-    data = ft.append_entry(ft._empty(), "expense_details", 500, "Кофе")
-    ft.save_data(data)
-    assert not os.path.exists(ft.DATA_FILE + ".tmp")
-    with open(ft.DATA_FILE, encoding="utf-8") as f:
-        assert json.load(f)["expense_details"][0]["amount"] == 500
+    # Сохраняем старое значение и гарантируем возврат через try/finally
+    old_data_file = ft.DATA_FILE
+    try:
+        ft.DATA_FILE = str(tmp_path / "data.json")
+        data = ft.append_entry(ft._empty(), "expense_details", 500, "Кофе")
+        ft.save_data(data)
+        
+        # Проверяем, что временный файл удалён
+        assert not os.path.exists(ft.DATA_FILE + ".tmp")
+        
+        # Проверяем, что данные записались
+        with open(ft.DATA_FILE, encoding="utf-8") as f:
+            assert json.load(f)["expense_details"][0]["amount"] == 500
+    finally:
+        # ВАЖНО: возвращаем DATA_FILE в исходное состояние
+        ft.DATA_FILE = old_data_file
