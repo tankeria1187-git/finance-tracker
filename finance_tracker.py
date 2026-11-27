@@ -4,6 +4,9 @@ import math
 import os
 import random
 
+# Включаем поддержку ANSI-цветов в Windows
+os.system("")
+
 DATA_FILE = "finance_system_data.json"
 
 EMPTY_DATA = {"income_details": [], "expense_details": []}
@@ -24,6 +27,14 @@ TIP_ADVICE = [
     "Составьте долгосрочный финансовый план на год",
 ]
 
+# ANSI-коды цветов
+GREEN = "\033[92m"
+RED = "\033[91m"
+YELLOW = "\033[93m"
+CYAN = "\033[96m"
+BOLD = "\033[1m"
+RESET = "\033[0m"
+
 
 def parse_amount_kopecks(text):
     """Строка ввода -> целые копейки (>= 1). '150,50' и '150.5' -> 15050."""
@@ -41,6 +52,17 @@ def format_money(kopecks):
     return f"{kopecks / 100:.2f}"
 
 
+def format_date(date_str):
+    """Преобразует '2026-11-27 16:15:00' в '27.11.2026 16:15'."""
+    if not date_str:
+        return "не указана"
+    try:
+        dt = datetime.datetime.strptime(date_str, "%Y-%m-%d %H:%M:%S")
+        return dt.strftime("%d.%m.%Y %H:%M")
+    except ValueError:
+        return date_str
+
+
 def _empty():
     return {k: list(v) for k, v in EMPTY_DATA.items()}
 
@@ -51,7 +73,7 @@ def _backup_corrupt():
     ts = datetime.datetime.now().strftime("%Y%m%d%H%M%S")
     name = f"{DATA_FILE}.corrupt-{ts}"
     os.replace(DATA_FILE, name)
-    print(f"Сохранена битая копия данных: {name}")
+    print(f"{YELLOW}Сохранена битая копия данных: {name}{RESET}")
 
 
 def load_data():
@@ -126,40 +148,46 @@ def show_statistics():
     income, expense = totals(data)
     balance = income - expense
 
-    print("\n" + "=" * 50)
-    print("=== СТАТИСТИКА ФИНАНСОВ ===")
-    print("=" * 50)
-    print(f"ОБЩИЙ ДОХОД: {format_money(income)} руб.")
+    print("\n" + CYAN + "=" * 50 + RESET)
+    print(BOLD + CYAN + "=== СТАТИСТИКА ФИНАНСОВ ===" + RESET)
+    print(CYAN + "=" * 50 + RESET)
 
+    print(f"\n{BOLD}{GREEN}ОБЩИЙ ДОХОД: {format_money(income)} руб.{RESET}")
     for i, e in enumerate(data["income_details"], 1):
-        print(f"  {i}. {format_money(e['amount'])} руб. — {e['description'] or 'Без описания'} (дата: {e.get('date') or 'не указана'})")
+        print(f"  {i}. {GREEN}{format_money(e['amount'])} руб.{RESET} — {e['description'] or 'Без описания'} (дата: {format_date(e.get('date'))})")
 
-    print(f"\nОБЩИЕ РАСХОДЫ: {format_money(expense)} руб.")
-
+    print(f"\n{BOLD}{RED}ОБЩИЕ РАСХОДЫ: {format_money(expense)} руб.{RESET}")
     for i, e in enumerate(data["expense_details"], 1):
-        print(f"  {i}. {format_money(e['amount'])} руб. — {e['description'] or 'Без описания'} (дата: {e.get('date') or 'не указана'})")
+        print(f"  {i}. {RED}{format_money(e['amount'])} руб.{RESET} — {e['description'] or 'Без описания'} (дата: {format_date(e.get('date'))})")
 
     if income > 0:
         expense_pct = expense * 100 // income
         savings_rate = balance * 100 // income if balance > 0 else 0
-        print(f"\nФИНАНСОВЫЕ ПОКАЗАТЕЛИ:")
-        print(f"Расходы составляют {expense_pct}% от доходов")
+        print(f"\n{BOLD}ФИНАНСОВЫЕ ПОКАЗАТЕЛИ:{RESET}")
+        print(f"Расходы составляют {YELLOW}{expense_pct}%{RESET} от доходов")
         if balance > 0:
-            print(f"Норма сбережений: {savings_rate}%")
+            print(f"Норма сбережений: {GREEN}{savings_rate}%{RESET}")
 
-    print(f"\nБАЛАНС: {format_money(balance)} руб.")
+    # Баланс — цвет зависит от знака
+    if balance < 0:
+        balance_color = RED
+    elif income > 0 and balance < income // 10:
+        balance_color = YELLOW
+    else:
+        balance_color = GREEN
+    print(f"\n{BOLD}БАЛАНС: {balance_color}{format_money(balance)} руб.{RESET}")
 
     if balance < 0:
-        print(f"\nВНИМАНИЕ: У вас отрицательный баланс!")
-        print(f"Рекомендация: {random.choice(WARNING_ADVICE)}")
+        print(f"\n{RED}{BOLD}ВНИМАНИЕ: У вас отрицательный баланс!{RESET}")
+        print(f"{YELLOW}Рекомендация: {random.choice(WARNING_ADVICE)}{RESET}")
     elif income > 0 and balance < income // 10:
-        print(f"\nСовет: Ваш баланс довольно низкий")
-        print(f"Рекомендация: {random.choice(WARNING_ADVICE)}")
+        print(f"\n{YELLOW}Совет: Ваш баланс довольно низкий{RESET}")
+        print(f"{YELLOW}Рекомендация: {random.choice(WARNING_ADVICE)}{RESET}")
     else:
-        print(f"\nОтлично! Ваш финансовый баланс в порядке!")
-        print(f"Совет на сегодня: {random.choice(TIP_ADVICE)}")
+        print(f"\n{GREEN}Отлично! Ваш финансовый баланс в порядке!{RESET}")
+        print(f"{CYAN}Совет на сегодня: {random.choice(TIP_ADVICE)}{RESET}")
 
-    print("=" * 50)
+    print(CYAN + "=" * 50 + RESET)
 
 
 def _record(kind):
@@ -169,7 +197,7 @@ def _record(kind):
         kopecks = parse_amount_kopecks(text)
         if kopecks is not None:
             break
-        print("Ошибка: введите положительное число (запятая или точка допустимы). Попробуйте ещё раз.")
+        print(f"{RED}Ошибка: введите положительное число (запятая или точка допустимы). Попробуйте ещё раз.{RESET}")
 
     description = input(f"Описание {label}: ").strip()
     data = load_data()
@@ -178,26 +206,27 @@ def _record(kind):
     total_income, total_expense = totals(data)
     verb = "Доход" if kind == "income_details" else "Расход"
     total = total_income if kind == "income_details" else total_expense
-    print(f"{verb} {format_money(kopecks)} руб. добавлен. Общий {'доход' if kind == 'income_details' else 'расход'}: {format_money(total)} руб.")
+    color = GREEN if kind == "income_details" else RED
+    print(f"{color}{verb} {format_money(kopecks)} руб. добавлен. Общий {'доход' if kind == 'income_details' else 'расход'}: {format_money(total)} руб.{RESET}")
 
 
 def reset_all():
     confirm = input("Вы уверены, что хотите сбросить все данные? (да/нет): ").strip().lower()
     if confirm == "да":
         save_data(_empty())
-        print("Все данные успешно сброшены")
+        print(f"{GREEN}Все данные успешно сброшены{RESET}")
     else:
-        print("Сброс отменён")
+        print(f"{YELLOW}Сброс отменён{RESET}")
 
 
 def finance_system():
     while True:
-        print("\n=== УЧЁТ ФИНАНСОВ ===")
-        print("1. Добавить доход")
-        print("2. Добавить расход")
-        print("3. Показать статистику")
-        print("4. Сбросить данные")
-        print("5. Выход")
+        print(f"\n{CYAN}{BOLD}=== УЧЁТ ФИНАНСОВ ==={RESET}")
+        print(f"{GREEN}1.{RESET} Добавить доход")
+        print(f"{RED}2.{RESET} Добавить расход")
+        print(f"{CYAN}3.{RESET} Показать статистику")
+        print(f"{YELLOW}4.{RESET} Сбросить данные")
+        print(f"5. Выход")
 
         choice = input("Выберите действие (1-5): ").strip()
 
@@ -210,10 +239,10 @@ def finance_system():
         elif choice == "4":
             reset_all()
         elif choice == "5":
-            print("Выход из программы. До свидания!")
+            print(f"{CYAN}Выход из программы. До свидания!{RESET}")
             break
         else:
-            print("Неверный выбор. Попробуйте снова.")
+            print(f"{RED}Неверный выбор. Попробуйте снова.{RESET}")
 
 
 if __name__ == "__main__":
